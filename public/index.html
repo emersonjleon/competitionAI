@@ -4,11 +4,15 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Asistente IA de competencia</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <header>
-    <h1>Asistente IA de competencia</h1>
+    <div class="brand">
+      <img src="/logo.png" alt="Olimpiada Colombiana de Inteligencia Artificial" width="72" height="72">
+      <h1>Asistente IA de competencia</h1>
+    </div>
     <span id="modeBadge" class="badge"></span>
     <p class="sub">Una pregunta por conversación. El asistente no recuerda preguntas anteriores. <span id="limits"></span></p>
   </header>
@@ -18,7 +22,7 @@
       <label>Modelo
         <select id="model"></select>
       </label>
-      <label>Máx. tokens de salida
+      <label><span id="budgetLabel">Máx. tokens de salida</span>
         <select id="maxOutput"></select>
       </label>
       <label id="pwWrap" hidden>Contraseña
@@ -42,6 +46,13 @@
     </form>
   </main>
 
+
+  <footer class="credits">
+    <div>
+      Olimpiadas Colombianas de Inteligencia Artificial · Universidad Antonio Nariño<br>
+      Desarrollado por Emerson León
+    </div>
+  </footer>
   <script src="/app.js"></script>
 </body>
 </html>

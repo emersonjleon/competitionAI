@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Administración del asistente</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -31,8 +32,17 @@
       <label>Modelo (fijo en modo prueba, predeterminado en entrenamiento)
         <select id="model"></select>
       </label>
-      <label>Máx. tokens de salida
+      <label>Límite de tokens (de salida, o de la conversación si se cuentan juntas)
         <select id="maxOutput"></select>
+      </label>
+      <label>Cómo se cuenta el límite de tokens
+        <select id="limitMode">
+          <option value="separate">Solo la respuesta (reglamento IOAI: 1000 o 2000 tokens de salida)</option>
+          <option value="combined">Pregunta + respuesta juntas (como la réplica de SprawdzAI)</option>
+        </select>
+      </label>
+      <label>Tope de tokens de la pregunta (0 = sin tope)
+        <input id="maxInputTokens" type="number" min="0" max="100000" step="1">
       </label>
       <label>Preguntas por minuto por usuario (0 = sin límite)
         <input id="userRpm" type="number" min="0" max="60" step="1">
@@ -57,6 +67,14 @@
     </section>
     <p><a href="/">Ir al asistente</a></p>
   </main>
+
+  <footer class="credits">
+    <img src="/logo.png" alt="" width="40" height="40">
+    <div>
+      Olimpiadas Colombianas de Inteligencia Artificial · Universidad Antonio Nariño<br>
+      Desarrollado por Emerson León
+    </div>
+  </footer>
   <script src="/admin.js"></script>
 </body>
 </html>

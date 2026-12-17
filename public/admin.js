@@ -18,6 +18,8 @@ function render(cfg) {
   $("userRpm").value = cfg.userRpm;
   $("globalRpm").value = cfg.globalRpm;
   $("maxQueue").value = cfg.maxQueue;
+  $("limitMode").value = cfg.limitMode;
+  $("maxInputTokens").value = cfg.maxInputTokens;
   $("blockMinutes").value = cfg.blockMinutes;
   renderStatus(cfg);
   document.querySelector(`input[name=mode][value=${cfg.mode}]`).checked = true;
@@ -48,6 +50,8 @@ $("settings").addEventListener("submit", async (e) => {
       userRpm: Number($("userRpm").value),
       globalRpm: Number($("globalRpm").value),
       maxQueue: Number($("maxQueue").value),
+      limitMode: $("limitMode").value,
+      maxInputTokens: Number($("maxInputTokens").value),
       blockMinutes: Number($("blockMinutes").value),
     });
     render(cfg);

@@ -47,3 +47,10 @@ button:disabled { opacity: .5; cursor: default; }
 .panel .radios { display: flex; gap: 16px; color: var(--fg); }
 .panel .radios label { flex-direction: row; align-items: center; color: var(--fg); font-size: 1rem; }
 .ok { color: #16a34a; }
+.brand { display: flex; align-items: center; gap: 14px; }
+.brand img { border-radius: 12px; background: #fff; flex: none; }
+.credits {
+  max-width: 820px; margin: 24px auto 32px; padding: 16px; border-top: 1px solid var(--border);
+  display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: .85rem;
+}
+.credits img { border-radius: 8px; background: #fff; flex: none; }
