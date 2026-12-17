@@ -3,18 +3,22 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Asistente IA de competencia</title>
+  <title>Asistente IA · Olimpiada Colombiana de Inteligencia Artificial</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/vendor/katex.min.css">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
   <header>
     <div class="brand">
-      <img src="/logo.png" alt="Olimpiada Colombiana de Inteligencia Artificial" width="72" height="72">
-      <h1>Asistente IA de competencia</h1>
+      <img src="/logo.png" alt="Logo de la Olimpiada Colombiana de Inteligencia Artificial" width="120" height="120">
+      <div>
+        <h1>Olimpiada Colombiana de Inteligencia Artificial</h1>
+        <p class="subtitle">Asistente IA de competencia</p>
+        <span id="modeBadge" class="badge"></span>
+      </div>
     </div>
-    <span id="modeBadge" class="badge"></span>
-    <p class="sub">Una pregunta por conversación. El asistente no recuerda preguntas anteriores. <span id="limits"></span></p>
+    <p class="notice"><strong>Sin memoria:</strong> cada pregunta es independiente y el asistente no recuerda las anteriores. Escribe cada pregunta completa, con todo el contexto que necesite. <span id="limits"></span></p>
   </header>
 
   <main>
@@ -30,18 +34,20 @@
       </label>
     </section>
 
-    <section id="conversation">
-      <div id="question" class="bubble user" hidden></div>
-      <div id="answer" class="bubble ai" hidden></div>
-      <div id="meta" class="meta" hidden></div>
-    </section>
+    <div id="historyTools" class="row tools" hidden>
+      <button id="save" type="button" class="link" hidden>⬇ Guardar conversación (.md)</button>
+      <button id="collapseAll" type="button" class="link">Comprimir todas</button>
+      <button id="expandAll" type="button" class="link">Mostrar todas</button>
+    </div>
+    <section id="history"></section>
+
+    <button id="newQuestion" type="button" class="secondary" hidden>+ Nueva pregunta</button>
 
     <form id="form">
       <textarea id="prompt" rows="6" placeholder="Escribe tu pregunta…"></textarea>
       <div class="row">
         <span id="count" class="meta"></span>
         <button id="send" type="submit">Enviar</button>
-        <button id="reset" type="button" hidden>Nueva conversación</button>
       </div>
     </form>
   </main>
@@ -53,6 +59,10 @@
       Desarrollado por Emerson León
     </div>
   </footer>
+  <script src="/vendor/marked.umd.js"></script>
+  <script src="/vendor/purify.min.js"></script>
+  <script src="/vendor/katex.min.js"></script>
+  <script src="/markdown.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>

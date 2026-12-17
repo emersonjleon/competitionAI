@@ -2,7 +2,9 @@
 
 Página web con una IA básica que replica la que se usa en IOAI / GAITE: **una sola pregunta por conversación**, sin memoria entre preguntas, con **Gemma 4** a través de la API de Gemini y un límite de salida de **1000 o 2000 tokens**.
 
-No tiene dependencias: solo Node.js 20 o superior.
+El servidor no tiene dependencias: solo Node.js 20 o superior. Las respuestas se muestran en Markdown con fórmulas LaTeX usando [marked](https://github.com/markedjs/marked), [DOMPurify](https://github.com/cure53/DOMPurify) y [KaTeX](https://katex.org), copiadas en `public/vendor` con sus licencias.
+
+Cada usuario puede descargar su conversación como archivo `.md` con el botón "Guardar conversación".
 
 ## Modos
 
