@@ -48,6 +48,11 @@ function sanitizeState(s = {}) {
     globalRpm: intIn(s.globalRpm, 0, 10000, 15),
     // Máximo de preguntas esperando en la fila. 0 = sin límite.
     maxQueue: intIn(s.maxQueue, 0, 10000, 200),
+    // Tope de tokens de la pregunta. 0 = sin tope.
+    maxInputTokens: intIn(s.maxInputTokens, 0, 100000, 0),
+    // "separate": el límite elegido es solo de salida (reglamento IOAI).
+    // "combined": pregunta + respuesta comparten el límite (réplica SprawdzAI).
+    limitMode: s.limitMode === "combined" ? "combined" : "separate",
     // Minutos de bloqueo para quien insiste por encima de su límite. 0 = no bloquear.
     blockMinutes: intIn(s.blockMinutes, 0, 1440, 5),
     mode: s.mode === "test" ? "test" : "training",
@@ -63,6 +68,8 @@ let state = sanitizeState({
   globalRpm: process.env.GLOBAL_RPM,
   maxQueue: process.env.MAX_QUEUE,
   blockMinutes: process.env.BLOCK_MINUTES,
+  maxInputTokens: process.env.MAX_INPUT_TOKENS,
+  limitMode: process.env.LIMIT_MODE,
   mode: process.env.APP_MODE,
   model: process.env.DEFAULT_MODEL,
   maxOutputTokens: process.env.DEFAULT_MAX_OUTPUT,
@@ -92,6 +99,8 @@ function publicConfig() {
     globalRpm: state.globalRpm,
     maxQueue: state.maxQueue,
     blockMinutes: state.blockMinutes,
+    maxInputTokens: state.maxInputTokens,
+    limitMode: state.limitMode,
     passwordRequired: Boolean(APP_PASSWORD),
     maxInputChars: MAX_INPUT_CHARS,
   };
@@ -190,6 +199,28 @@ function readBody(req, limit = MAX_INPUT_CHARS * 4 + 10_000) {
     req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
     req.on("error", reject);
   });
+}
+
+// Cuenta los tokens de la pregunta con la API (countTokens). Si falla, estima
+// con ~3 caracteres por token para no bloquear al usuario.
+const MIN_COMBINED_OUTPUT = 50;
+async function countTokens(model, text) {
+  try {
+    const r = await fetch(`${API_BASE}/v1beta/models/${model}:countTokens`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": API_KEY },
+      body: JSON.stringify({ contents: [{ role: "user", parts: [{ text }] }] }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    if (r.ok) {
+      const j = await r.json();
+      if (Number.isFinite(j.totalTokens)) return j.totalTokens;
+    }
+    console.warn("countTokens respondió", r.status);
+  } catch (err) {
+    console.warn("countTokens falló:", err.message);
+  }
+  return Math.ceil(text.length / 3);
 }
 
 // ---------------------------------------------------------------------------
@@ -312,6 +343,36 @@ async function handleChat(req, res) {
     });
   }
 
+  // En modo prueba se ignora lo que envíe el navegador.
+  const testMode = state.mode === "test";
+  const model = !testMode && MODELS[body.model] ? body.model : state.model;
+  // "budget" es el límite elegido (1000/2000): de salida en modo "separate",
+  // o de pregunta + respuesta en modo "combined" (como la réplica de SprawdzAI).
+  const budget =
+    !testMode && OUTPUT_LIMITS.includes(Number(body.maxOutputTokens))
+      ? Number(body.maxOutputTokens)
+      : state.maxOutputTokens;
+
+  // Tope de entrada y presupuesto combinado: se cuentan los tokens de la pregunta.
+  let inputTokens = null;
+  if (state.maxInputTokens || state.limitMode === "combined") {
+    inputTokens = await countTokens(model, prompt);
+    if (state.maxInputTokens && inputTokens > state.maxInputTokens) {
+      return sendJson(res, 400, {
+        error: `La pregunta tiene ${inputTokens} tokens y el máximo es ${state.maxInputTokens}. Acórtala.`,
+      });
+    }
+  }
+  let maxOutputTokens = budget;
+  if (state.limitMode === "combined") {
+    maxOutputTokens = budget - inputTokens;
+    if (maxOutputTokens < MIN_COMBINED_OUTPUT) {
+      return sendJson(res, 400, {
+        error: `La pregunta usa ${inputTokens} de los ${budget} tokens de la conversación y no deja espacio para la respuesta. Acórtala.`,
+      });
+    }
+  }
+
   const clientId =
     typeof body.clientId === "string" && /^[\w-]{8,64}$/.test(body.clientId)
       ? body.clientId
@@ -343,14 +404,6 @@ async function handleChat(req, res) {
     });
   }
   if (state.userRpm) recent(userKey).push(Date.now());
-
-  // En modo prueba se ignora lo que envíe el navegador.
-  const testMode = state.mode === "test";
-  const model = !testMode && MODELS[body.model] ? body.model : state.model;
-  const maxOutputTokens =
-    !testMode && OUTPUT_LIMITS.includes(Number(body.maxOutputTokens))
-      ? Number(body.maxOutputTokens)
-      : state.maxOutputTokens;
 
   // Desde aquí la respuesta es un stream SSE: primero avisos de fila, luego texto.
   res.writeHead(200, {
@@ -472,6 +525,9 @@ async function handleChat(req, res) {
       mode: state.mode,
       model,
       maxOutputTokens,
+      budget,
+      limitMode: state.limitMode,
+      inputTokens,
       usage: usage && {
         input: usage.promptTokenCount ?? null,
         output: usage.candidatesTokenCount ?? null,

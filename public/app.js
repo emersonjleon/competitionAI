@@ -3,7 +3,7 @@ const els = {
   model: $("model"), maxOutput: $("maxOutput"), password: $("password"),
   pwWrap: $("pwWrap"), form: $("form"), prompt: $("prompt"), send: $("send"),
   reset: $("reset"), question: $("question"), answer: $("answer"),
-  meta: $("meta"), count: $("count"), modeBadge: $("modeBadge"), limits: $("limits"),
+  meta: $("meta"), count: $("count"), modeBadge: $("modeBadge"), limits: $("limits"), budgetLabel: $("budgetLabel"),
 };
 let config = { maxInputChars: 20000 };
 // Identificador anónimo del navegador, para limitar preguntas por usuario.
@@ -31,9 +31,13 @@ async function loadConfig() {
   els.model.disabled = els.maxOutput.disabled = test;
   els.modeBadge.textContent = test ? "Modo prueba: configuración fija" : "Modo entrenamiento";
   els.modeBadge.className = "badge " + (test ? "test" : "training");
-  els.limits.textContent = config.userRpm
-    ? `Máximo ${config.userRpm} pregunta(s) por minuto por usuario.`
-    : "";
+  const combined = config.limitMode === "combined";
+  els.budgetLabel.textContent = combined ? "Máx. tokens por conversación (pregunta + respuesta)" : "Máx. tokens de salida";
+  const notes = [];
+  if (config.userRpm) notes.push(`Máximo ${config.userRpm} pregunta(s) por minuto por usuario.`);
+  if (config.maxInputTokens) notes.push(`La pregunta puede tener hasta ${config.maxInputTokens} tokens.`);
+  if (combined) notes.push("La pregunta y la respuesta comparten el límite de tokens.");
+  els.limits.textContent = notes.join(" ");
   els.pwWrap.hidden = !config.passwordRequired;
   if (!els.password.value) els.password.value = sessionStorage.getItem("password") || "";
   updateCount();
@@ -131,10 +135,14 @@ function formatWait(sec) {
   return sec < 60 ? `${sec} s` : `${Math.floor(sec / 60)} min ${sec % 60} s`;
 }
 
-function showMeta({ usage, finishReason, model, maxOutputTokens }) {
+function showMeta({ usage, finishReason, model, maxOutputTokens, budget, limitMode }) {
   const parts = [];
   const label = config.models.find((m) => m.id === model)?.label || model;
-  if (model) parts.push(`${label}, máx. ${maxOutputTokens} tokens`);
+  if (model) {
+    parts.push(limitMode === "combined"
+      ? `${label}, ${budget} tokens por conversación (quedaban ${maxOutputTokens} para la respuesta)`
+      : `${label}, máx. ${maxOutputTokens} tokens de salida`);
+  }
   if (usage) parts.push(`Entrada: ${usage.input ?? "?"} tokens · Salida: ${usage.output ?? "?"} tokens`);
   if (finishReason === "MAX_TOKENS") parts.push("Respuesta cortada: se alcanzó el límite de salida.");
   else if (finishReason && finishReason !== "STOP") parts.push(`Fin: ${finishReason}`);

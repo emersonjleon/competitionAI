@@ -31,8 +31,17 @@
       <label>Modelo (fijo en modo prueba, predeterminado en entrenamiento)
         <select id="model"></select>
       </label>
-      <label>Máx. tokens de salida
+      <label>Límite de tokens (de salida, o de la conversación si se cuentan juntas)
         <select id="maxOutput"></select>
+      </label>
+      <label>Cómo se cuenta el límite de tokens
+        <select id="limitMode">
+          <option value="separate">Solo la respuesta (reglamento IOAI: 1000 o 2000 tokens de salida)</option>
+          <option value="combined">Pregunta + respuesta juntas (como la réplica de SprawdzAI)</option>
+        </select>
+      </label>
+      <label>Tope de tokens de la pregunta (0 = sin tope)
+        <input id="maxInputTokens" type="number" min="0" max="100000" step="1">
       </label>
       <label>Preguntas por minuto por usuario (0 = sin límite)
         <input id="userRpm" type="number" min="0" max="60" step="1">

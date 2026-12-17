@@ -28,6 +28,15 @@ GEMINI_API_KEY=tu_clave ADMIN_PASSWORD=algo node server.js
 4. En **Settings → Networking** pulsa **Generate Domain** para obtener la URL pública.
 5. Para que el modo elegido en `/admin` sobreviva a reinicios y redeploys, agrega un **Volume** montado en `/app/data`. Sin volumen, al reiniciar vuelve a los valores de `APP_MODE`, `DEFAULT_MODEL` y `DEFAULT_MAX_OUTPUT`.
 
+## Límite de tokens
+
+En `/admin` eliges cómo se cuenta el límite de 1000 o 2000 tokens:
+
+- **Solo la respuesta** (por defecto): como dice el reglamento de IOAI 2026, el límite es de tokens de salida por consulta.
+- **Pregunta + respuesta juntas**: como la réplica de IOAI en SprawdzAI (1000 tokens por conversación). La respuesta recibe lo que sobre después de la pregunta.
+
+También puedes fijar un **tope de tokens de la pregunta** (0 = sin tope). Los tokens se cuentan con `countTokens` de la API de Gemini; si esa llamada falla, se estima con unos 3 caracteres por token.
+
 ## Límites y capacidad
 
 Se ajustan en `/admin` y aplican en ambos modos:
