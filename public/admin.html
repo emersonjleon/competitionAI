@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Administración del asistente</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>Administración</h1>
+    <p class="sub">En modo prueba, el modelo y el límite de salida quedan fijos para todos los usuarios.</p>
+  </header>
+  <main>
+    <form id="login" class="panel">
+      <label>Contraseña de administrador
+        <input id="adminPassword" type="password" autocomplete="current-password" required>
+      </label>
+      <button type="submit">Entrar</button>
+      <span id="loginMsg" class="error"></span>
+    </form>
+
+    <form id="settings" class="panel" hidden>
+      <div>
+        <div class="sub">Modo</div>
+        <div class="radios">
+          <label><input type="radio" name="mode" value="training"> Entrenamiento (cada usuario elige)</label>
+          <label><input type="radio" name="mode" value="test"> Prueba (configuración fija)</label>
+        </div>
+      </div>
+      <label>Modelo (fijo en modo prueba, predeterminado en entrenamiento)
+        <select id="model"></select>
+      </label>
+      <label>Máx. tokens de salida
+        <select id="maxOutput"></select>
+      </label>
+      <button type="submit">Guardar</button>
+      <span id="saveMsg"></span>
+    </form>
+    <p><a href="/">Ir al asistente</a></p>
+  </main>
+  <script src="/admin.js"></script>
+</body>
+</html>

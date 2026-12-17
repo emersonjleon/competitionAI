@@ -1,0 +1,35 @@
+# Asistente IA de competencia (estilo IOAI)
+
+Página web con una IA básica que replica la que se usa en IOAI / GAITE: **una sola pregunta por conversación**, sin memoria entre preguntas, con **Gemma 4** a través de la API de Gemini y un límite de salida de **1000 o 2000 tokens**.
+
+No tiene dependencias: solo Node.js 20 o superior.
+
+## Modos
+
+- **Entrenamiento**: cada estudiante elige el modelo (Gemma 4 31B o Gemma 4 26B A4B) y el límite de salida (1000 o 2000 tokens).
+- **Prueba**: el administrador fija modelo y límite en `/admin`, y quedan iguales para todos. El servidor ignora lo que envíe el navegador, así que no se puede saltar desde el cliente.
+
+El cambio se hace en `https://<tu-app>/admin` con la contraseña `ADMIN_PASSWORD` y aplica de inmediato.
+
+Referencia: en IOAI 2026 el concurso individual usó Gemma 3 27B con 1000 tokens de salida, y GAITE usó Gemma 4 con 2000. La API de Gemini hoy solo ofrece Gemma 4 (`gemma-4-31b-it` y `gemma-4-26b-a4b-it`), por eso ambos modos usan Gemma 4. El "pensamiento" del modelo está desactivado para que todo el presupuesto de salida sea respuesta.
+
+## Ejecutar localmente
+
+```bash
+GEMINI_API_KEY=tu_clave ADMIN_PASSWORD=algo node server.js
+# abre http://localhost:3000
+```
+
+## Desplegar en Railway (plan Hobby)
+
+1. Crea una clave en [Google AI Studio](https://aistudio.google.com/apikey).
+2. En Railway: **New Project → Deploy from GitHub repo** y elige este repositorio. Railway detecta Node y usa `npm start`.
+3. En **Variables** agrega al menos `GEMINI_API_KEY` y `ADMIN_PASSWORD`. Opcionales: `APP_PASSWORD` (contraseña para estudiantes), `APP_MODE`, `DEFAULT_MODEL`, `DEFAULT_MAX_OUTPUT`, `SYSTEM_PROMPT` (ver `.env.example`).
+4. En **Settings → Networking** pulsa **Generate Domain** para obtener la URL pública.
+5. Para que el modo elegido en `/admin` sobreviva a reinicios y redeploys, agrega un **Volume** montado en `/app/data`. Sin volumen, al reiniciar vuelve a los valores de `APP_MODE`, `DEFAULT_MODEL` y `DEFAULT_MAX_OUTPUT`.
+
+## Protección de la cuota
+
+- Límite de `RATE_LIMIT_PER_MIN` solicitudes por minuto por IP (10 por defecto).
+- Máximo `MAX_INPUT_CHARS` caracteres por pregunta (20000 por defecto).
+- `APP_PASSWORD` opcional para que solo tus estudiantes puedan usarla.
