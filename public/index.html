@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Asistente IA de competencia</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>Asistente IA de competencia</h1>
+    <span id="modeBadge" class="badge"></span>
+    <p class="sub">Una pregunta por conversación. El asistente no recuerda preguntas anteriores. <span id="limits"></span></p>
+  </header>
+
+  <main>
+    <section class="settings">
+      <label>Modelo
+        <select id="model"></select>
+      </label>
+      <label>Máx. tokens de salida
+        <select id="maxOutput"></select>
+      </label>
+      <label id="pwWrap" hidden>Contraseña
+        <input id="password" type="password" autocomplete="current-password">
+      </label>
+    </section>
+
+    <section id="conversation">
+      <div id="question" class="bubble user" hidden></div>
+      <div id="answer" class="bubble ai" hidden></div>
+      <div id="meta" class="meta" hidden></div>
+    </section>
+
+    <form id="form">
+      <textarea id="prompt" rows="6" placeholder="Escribe tu pregunta…"></textarea>
+      <div class="row">
+        <span id="count" class="meta"></span>
+        <button id="send" type="submit">Enviar</button>
+        <button id="reset" type="button" hidden>Nueva conversación</button>
+      </div>
+    </form>
+  </main>
+
+  <script src="/app.js"></script>
+</body>
+</html>

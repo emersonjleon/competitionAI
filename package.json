@@ -1,0 +1,13 @@
+{
+  "name": "competition-ai",
+  "version": "1.0.0",
+  "description": "Asistente IA de una pregunta por conversación, al estilo IOAI/GAITE, con Gemma 4 vía la API de Gemini.",
+  "main": "server.js",
+  "private": true,
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=20"
+  }
+}

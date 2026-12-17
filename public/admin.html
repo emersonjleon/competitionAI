@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Administración del asistente</title>
+  <link rel="stylesheet" href="/style.css">
+</head>
+<body>
+  <header>
+    <h1>Administración</h1>
+    <p class="sub">En modo prueba, el modelo y el límite de salida quedan fijos para todos los usuarios. Los límites por minuto aplican en ambos modos.</p>
+  </header>
+  <main>
+    <form id="login" class="panel">
+      <label>Contraseña de administrador
+        <input id="adminPassword" type="password" autocomplete="current-password" required>
+      </label>
+      <button type="submit">Entrar</button>
+      <span id="loginMsg" class="error"></span>
+    </form>
+
+    <form id="settings" class="panel" hidden>
+      <div>
+        <div class="sub">Modo</div>
+        <div class="radios">
+          <label><input type="radio" name="mode" value="training"> Entrenamiento (cada usuario elige)</label>
+          <label><input type="radio" name="mode" value="test"> Prueba (configuración fija)</label>
+        </div>
+      </div>
+      <label>Modelo (fijo en modo prueba, predeterminado en entrenamiento)
+        <select id="model"></select>
+      </label>
+      <label>Máx. tokens de salida
+        <select id="maxOutput"></select>
+      </label>
+      <label>Preguntas por minuto por usuario (0 = sin límite)
+        <input id="userRpm" type="number" min="0" max="60" step="1">
+      </label>
+      <label>Preguntas por minuto en total hacia la API (0 = sin límite; ajústalo a la cuota de tu proyecto en AI Studio)
+        <input id="globalRpm" type="number" min="0" max="10000" step="1">
+      </label>
+      <label>Máximo de preguntas esperando en la fila (0 = sin límite)
+        <input id="maxQueue" type="number" min="0" max="10000" step="1">
+      </label>
+      <label>Minutos de bloqueo para quien insiste 3 veces en 10 min por encima de su límite (0 = no bloquear)
+        <input id="blockMinutes" type="number" min="0" max="1440" step="1">
+      </label>
+      <button type="submit">Guardar</button>
+      <span id="saveMsg"></span>
+    </form>
+
+    <section id="statusPanel" class="panel" hidden>
+      <div class="sub">Estado en vivo</div>
+      <div id="status"></div>
+      <button id="unblock" type="button">Desbloquear a todos</button>
+    </section>
+    <p><a href="/">Ir al asistente</a></p>
+  </main>
+  <script src="/admin.js"></script>
+</body>
+</html>
