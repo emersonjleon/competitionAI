@@ -28,8 +28,13 @@ GEMINI_API_KEY=tu_clave ADMIN_PASSWORD=algo node server.js
 4. En **Settings → Networking** pulsa **Generate Domain** para obtener la URL pública.
 5. Para que el modo elegido en `/admin` sobreviva a reinicios y redeploys, agrega un **Volume** montado en `/app/data`. Sin volumen, al reiniciar vuelve a los valores de `APP_MODE`, `DEFAULT_MODEL` y `DEFAULT_MAX_OUTPUT`.
 
-## Protección de la cuota
+## Límites y capacidad
 
-- Límite de `RATE_LIMIT_PER_MIN` solicitudes por minuto por IP (10 por defecto).
-- Máximo `MAX_INPUT_CHARS` caracteres por pregunta (20000 por defecto).
+Se ajustan en `/admin` y aplican en ambos modos:
+
+- **Preguntas por minuto por usuario** (1 por defecto). Se cuenta por navegador, no por IP, porque un salón suele compartir la misma IP.
+- **Preguntas por minuto en total** (15 por defecto). Evita que Google rechace solicitudes cuando se llena la cuota; el estudiante ve cuántos segundos esperar.
+- Tope de seguridad de `IP_LIMIT_PER_MIN` por IP (120 por defecto) y `MAX_INPUT_CHARS` caracteres por pregunta (20000).
 - `APP_PASSWORD` opcional para que solo tus estudiantes puedan usarla.
+
+La cuota de Gemma en la API de Gemini es **por proyecto y por modelo**. En el plan gratuito se reportan unos 15 RPM y 1500 RPD por modelo (algunas fuentes dicen 30 RPM y 14 400 RPD); revisa el valor real de tu proyecto en AI Studio y pon ese número como límite total. Con 1 pregunta por minuto por usuario, el número de usuarios simultáneos es aproximadamente igual al límite total por minuto. El servidor de Railway no es el cuello de botella: solo reenvía texto.

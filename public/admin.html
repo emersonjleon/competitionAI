@@ -9,7 +9,7 @@
 <body>
   <header>
     <h1>Administración</h1>
-    <p class="sub">En modo prueba, el modelo y el límite de salida quedan fijos para todos los usuarios.</p>
+    <p class="sub">En modo prueba, el modelo y el límite de salida quedan fijos para todos los usuarios. Los límites por minuto aplican en ambos modos.</p>
   </header>
   <main>
     <form id="login" class="panel">
@@ -33,6 +33,12 @@
       </label>
       <label>Máx. tokens de salida
         <select id="maxOutput"></select>
+      </label>
+      <label>Preguntas por minuto por usuario (0 = sin límite)
+        <input id="userRpm" type="number" min="0" max="60" step="1">
+      </label>
+      <label>Preguntas por minuto en total hacia la API (0 = sin límite; ajústalo a la cuota de tu proyecto en AI Studio)
+        <input id="globalRpm" type="number" min="0" max="10000" step="1">
       </label>
       <button type="submit">Guardar</button>
       <span id="saveMsg"></span>

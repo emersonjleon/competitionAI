@@ -3,9 +3,15 @@ const els = {
   model: $("model"), maxOutput: $("maxOutput"), password: $("password"),
   pwWrap: $("pwWrap"), form: $("form"), prompt: $("prompt"), send: $("send"),
   reset: $("reset"), question: $("question"), answer: $("answer"),
-  meta: $("meta"), count: $("count"), modeBadge: $("modeBadge"),
+  meta: $("meta"), count: $("count"), modeBadge: $("modeBadge"), limits: $("limits"),
 };
 let config = { maxInputChars: 20000 };
+// Identificador anónimo del navegador, para limitar preguntas por usuario.
+let clientId = localStorage.getItem("clientId");
+if (!clientId) {
+  clientId = crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2) + Date.now();
+  localStorage.setItem("clientId", clientId);
+}
 
 function option(value, label, selected) {
   const o = document.createElement("option");
@@ -25,6 +31,9 @@ async function loadConfig() {
   els.model.disabled = els.maxOutput.disabled = test;
   els.modeBadge.textContent = test ? "Modo prueba: configuración fija" : "Modo entrenamiento";
   els.modeBadge.className = "badge " + (test ? "test" : "training");
+  els.limits.textContent = config.userRpm
+    ? `Máximo ${config.userRpm} pregunta(s) por minuto por usuario.`
+    : "";
   els.pwWrap.hidden = !config.passwordRequired;
   if (!els.password.value) els.password.value = sessionStorage.getItem("password") || "";
   updateCount();
@@ -76,7 +85,7 @@ async function ask(e) {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         prompt, model: els.model.value,
-        maxOutputTokens: Number(els.maxOutput.value), password: els.password.value,
+        maxOutputTokens: Number(els.maxOutput.value), password: els.password.value, clientId,
       }),
     });
     if (!res.ok) {

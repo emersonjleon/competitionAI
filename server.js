@@ -13,7 +13,10 @@ const API_BASE = process.env.GEMINI_API_BASE || "https://generativelanguage.goog
 const APP_PASSWORD = process.env.APP_PASSWORD || "";
 const SYSTEM_PROMPT = process.env.SYSTEM_PROMPT || "";
 const MAX_INPUT_CHARS = Number(process.env.MAX_INPUT_CHARS) || 20000;
-const RATE_LIMIT_PER_MIN = Number(process.env.RATE_LIMIT_PER_MIN) || 10;
+// Tope de seguridad por IP. Un salón entero suele salir por la misma IP,
+// así que es alto; el límite real por estudiante va por navegador (userRpm).
+const IP_LIMIT_PER_MIN = Number(process.env.IP_LIMIT_PER_MIN) || 120;
+const ADMIN_LIMIT_PER_MIN = 10;
 
 const MODELS = {
   "gemma-4-31b-it": "Gemma 4 31B",
@@ -32,8 +35,17 @@ const DEFAULT_OUTPUT = OUTPUT_LIMITS.includes(Number(process.env.DEFAULT_MAX_OUT
 const ADMIN_PASSWORD = process.env.ADMIN_PASSWORD || "";
 const STATE_FILE = process.env.STATE_FILE || path.join(__dirname, "data", "state.json");
 
+function intIn(v, min, max, def) {
+  const n = Math.floor(Number(v));
+  return Number.isFinite(n) && n >= min && n <= max ? n : def;
+}
+
 function sanitizeState(s = {}) {
   return {
+    // Preguntas por minuto por usuario (navegador). 0 = sin límite.
+    userRpm: intIn(s.userRpm, 0, 60, 1),
+    // Preguntas por minuto en total hacia la API (cuota de Google). 0 = sin límite.
+    globalRpm: intIn(s.globalRpm, 0, 10000, 15),
     mode: s.mode === "test" ? "test" : "training",
     model: MODELS[s.model] ? s.model : DEFAULT_MODEL,
     maxOutputTokens: OUTPUT_LIMITS.includes(Number(s.maxOutputTokens))
@@ -43,6 +55,8 @@ function sanitizeState(s = {}) {
 }
 
 let state = sanitizeState({
+  userRpm: process.env.USER_RPM,
+  globalRpm: process.env.GLOBAL_RPM,
   mode: process.env.APP_MODE,
   model: process.env.DEFAULT_MODEL,
   maxOutputTokens: process.env.DEFAULT_MAX_OUTPUT,
@@ -68,6 +82,8 @@ function publicConfig() {
     // En modo prueba son los valores fijos; en entrenamiento, los predeterminados.
     model: state.model,
     maxOutputTokens: state.maxOutputTokens,
+    userRpm: state.userRpm,
+    globalRpm: state.globalRpm,
     passwordRequired: Boolean(APP_PASSWORD),
     maxInputChars: MAX_INPUT_CHARS,
   };
@@ -86,7 +102,7 @@ async function handleAdmin(req, res) {
   const ip =
     (req.headers["x-forwarded-for"] || "").split(",")[0].trim() ||
     req.socket.remoteAddress;
-  if (rateLimited("admin:" + ip)) {
+  if (rateLimited("admin:" + ip, ADMIN_LIMIT_PER_MIN)) {
     return sendJson(res, 429, { error: "Demasiados intentos. Espera un minuto." });
   }
   if (!safeEqual(body.adminPassword || "", ADMIN_PASSWORD)) {
@@ -110,18 +126,24 @@ const STATIC = {
   "/style.css": ["style.css", "text/css; charset=utf-8"],
 };
 
-// Límite de solicitudes por IP (ventana de 1 minuto), para proteger la cuota.
+// Ventanas deslizantes de 1 minuto por clave (IP, navegador o global).
 const hits = new Map();
-function rateLimited(ip) {
+function recent(key) {
   const now = Date.now();
-  const list = (hits.get(ip) || []).filter((t) => now - t < 60_000);
-  if (list.length >= RATE_LIMIT_PER_MIN) {
-    hits.set(ip, list);
-    return true;
-  }
-  list.push(now);
-  hits.set(ip, list);
+  const list = (hits.get(key) || []).filter((t) => now - t < 60_000);
+  hits.set(key, list);
+  return list;
+}
+function rateLimited(key, limit) {
+  if (!limit) return false;
+  const list = recent(key);
+  if (list.length >= limit) return true;
+  list.push(Date.now());
   return false;
+}
+function secondsUntilFree(key) {
+  const list = recent(key);
+  return list.length ? Math.max(1, Math.ceil((list[0] + 60_000 - Date.now()) / 1000)) : 1;
 }
 setInterval(() => {
   const now = Date.now();
@@ -161,10 +183,6 @@ async function handleChat(req, res) {
   const ip =
     (req.headers["x-forwarded-for"] || "").split(",")[0].trim() ||
     req.socket.remoteAddress;
-  if (rateLimited(ip)) {
-    return sendJson(res, 429, { error: "Demasiadas solicitudes. Espera un minuto." });
-  }
-
   let body;
   try {
     body = JSON.parse(await readBody(req));
@@ -188,6 +206,28 @@ async function handleChat(req, res) {
   }
   // En modo prueba se ignora lo que envíe el navegador.
   const testMode = state.mode === "test";
+
+  // Límites: por navegador, por IP y global (en ese orden de mensajes).
+  const clientId =
+    typeof body.clientId === "string" && /^[\w-]{8,64}$/.test(body.clientId)
+      ? body.clientId
+      : "ip:" + ip;
+  const userKey = "user:" + clientId;
+  if (state.userRpm && recent(userKey).length >= state.userRpm) {
+    return sendJson(res, 429, {
+      error: `Límite de ${state.userRpm} pregunta(s) por minuto. Espera ${secondsUntilFree(userKey)} s.`,
+    });
+  }
+  if (rateLimited("ip:" + ip, IP_LIMIT_PER_MIN)) {
+    return sendJson(res, 429, { error: "Demasiadas solicitudes desde esta red. Espera un minuto." });
+  }
+  if (rateLimited("global", state.globalRpm)) {
+    return sendJson(res, 429, {
+      error: `El servidor está al máximo (${state.globalRpm} preguntas por minuto). Intenta en ${secondsUntilFree("global")} s.`,
+    });
+  }
+  if (state.userRpm) recent(userKey).push(Date.now());
+
   const model = !testMode && MODELS[body.model] ? body.model : state.model;
   const maxOutputTokens =
     !testMode && OUTPUT_LIMITS.includes(Number(body.maxOutputTokens))
@@ -229,6 +269,11 @@ async function handleChat(req, res) {
       detail = j?.error?.message || "";
     } catch {}
     console.error("Gemini error", upstream.status, detail);
+    if (upstream.status === 429) {
+      return sendJson(res, 429, {
+        error: "Se agotó la cuota de la API de Gemini. Intenta en un minuto (o mañana, si es la cuota diaria).",
+      });
+    }
     return sendJson(res, 502, {
       error: `La API respondió ${upstream.status}. ${detail}`.trim(),
     });

@@ -15,6 +15,8 @@ async function call(update) {
 function render(cfg) {
   $("model").replaceChildren(...cfg.models.map((m) => new Option(m.label, m.id, false, m.id === cfg.model)));
   $("maxOutput").replaceChildren(...cfg.outputLimits.map((n) => new Option(`${n} tokens`, n, false, n === cfg.maxOutputTokens)));
+  $("userRpm").value = cfg.userRpm;
+  $("globalRpm").value = cfg.globalRpm;
   document.querySelector(`input[name=mode][value=${cfg.mode}]`).checked = true;
 }
 
@@ -38,6 +40,8 @@ $("settings").addEventListener("submit", async (e) => {
       mode: document.querySelector("input[name=mode]:checked").value,
       model: $("model").value,
       maxOutputTokens: Number($("maxOutput").value),
+      userRpm: Number($("userRpm").value),
+      globalRpm: Number($("globalRpm").value),
     });
     render(cfg);
     msg.className = "ok";
