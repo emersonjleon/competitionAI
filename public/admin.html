@@ -40,9 +40,21 @@
       <label>Preguntas por minuto en total hacia la API (0 = sin límite; ajústalo a la cuota de tu proyecto en AI Studio)
         <input id="globalRpm" type="number" min="0" max="10000" step="1">
       </label>
+      <label>Máximo de preguntas esperando en la fila (0 = sin límite)
+        <input id="maxQueue" type="number" min="0" max="10000" step="1">
+      </label>
+      <label>Minutos de bloqueo para quien insiste 3 veces en 10 min por encima de su límite (0 = no bloquear)
+        <input id="blockMinutes" type="number" min="0" max="1440" step="1">
+      </label>
       <button type="submit">Guardar</button>
       <span id="saveMsg"></span>
     </form>
+
+    <section id="statusPanel" class="panel" hidden>
+      <div class="sub">Estado en vivo</div>
+      <div id="status"></div>
+      <button id="unblock" type="button">Desbloquear a todos</button>
+    </section>
     <p><a href="/">Ir al asistente</a></p>
   </main>
   <script src="/admin.js"></script>

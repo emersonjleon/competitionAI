@@ -33,7 +33,9 @@ GEMINI_API_KEY=tu_clave ADMIN_PASSWORD=algo node server.js
 Se ajustan en `/admin` y aplican en ambos modos:
 
 - **Preguntas por minuto por usuario** (1 por defecto). Se cuenta por navegador, no por IP, porque un salón suele compartir la misma IP.
-- **Preguntas por minuto en total** (15 por defecto). Evita que Google rechace solicitudes cuando se llena la cuota; el estudiante ve cuántos segundos esperar.
+- **Preguntas por minuto en total** (15 por defecto). Las preguntas que no caben esperan en una **fila** en orden de llegada y salen apenas se libera un cupo; el estudiante ve su posición y el tiempo estimado. Así nadie recibe un error de cuota de Google y todos obtienen respuesta.
+- **Máximo en fila** (200 por defecto). Cada usuario puede tener una sola pregunta en la fila.
+- **Bloqueo** (5 min por defecto). Quien intenta preguntar por encima de su límite 3 veces en 10 minutos queda bloqueado ese tiempo. En `/admin` se ve el estado en vivo y hay un botón para desbloquear a todos.
 - Tope de seguridad de `IP_LIMIT_PER_MIN` por IP (120 por defecto) y `MAX_INPUT_CHARS` caracteres por pregunta (20000).
 - `APP_PASSWORD` opcional para que solo tus estudiantes puedan usarla.
 

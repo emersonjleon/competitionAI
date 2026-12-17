@@ -46,6 +46,10 @@ function sanitizeState(s = {}) {
     userRpm: intIn(s.userRpm, 0, 60, 1),
     // Preguntas por minuto en total hacia la API (cuota de Google). 0 = sin límite.
     globalRpm: intIn(s.globalRpm, 0, 10000, 15),
+    // Máximo de preguntas esperando en la fila. 0 = sin límite.
+    maxQueue: intIn(s.maxQueue, 0, 10000, 200),
+    // Minutos de bloqueo para quien insiste por encima de su límite. 0 = no bloquear.
+    blockMinutes: intIn(s.blockMinutes, 0, 1440, 5),
     mode: s.mode === "test" ? "test" : "training",
     model: MODELS[s.model] ? s.model : DEFAULT_MODEL,
     maxOutputTokens: OUTPUT_LIMITS.includes(Number(s.maxOutputTokens))
@@ -57,6 +61,8 @@ function sanitizeState(s = {}) {
 let state = sanitizeState({
   userRpm: process.env.USER_RPM,
   globalRpm: process.env.GLOBAL_RPM,
+  maxQueue: process.env.MAX_QUEUE,
+  blockMinutes: process.env.BLOCK_MINUTES,
   mode: process.env.APP_MODE,
   model: process.env.DEFAULT_MODEL,
   maxOutputTokens: process.env.DEFAULT_MAX_OUTPUT,
@@ -84,6 +90,8 @@ function publicConfig() {
     maxOutputTokens: state.maxOutputTokens,
     userRpm: state.userRpm,
     globalRpm: state.globalRpm,
+    maxQueue: state.maxQueue,
+    blockMinutes: state.blockMinutes,
     passwordRequired: Boolean(APP_PASSWORD),
     maxInputChars: MAX_INPUT_CHARS,
   };
@@ -112,8 +120,13 @@ async function handleAdmin(req, res) {
     state = sanitizeState({ ...state, ...body.update });
     saveState();
     console.log("Configuración cambiada:", state);
+    dispatch(); // por si subió el límite global
   }
-  return sendJson(res, 200, publicConfig());
+  if (body.unblockAll) {
+    blocked.clear();
+    strikes.clear();
+  }
+  return sendJson(res, 200, { ...publicConfig(), status: queueStatus() });
 }
 
 const PUBLIC_DIR = path.join(__dirname, "public");
@@ -179,6 +192,100 @@ function readBody(req, limit = MAX_INPUT_CHARS * 4 + 10_000) {
   });
 }
 
+// ---------------------------------------------------------------------------
+// Fila de espera y bloqueos
+//
+// Las preguntas que no caben en el límite global por minuto esperan en una
+// fila FIFO (una por usuario a la vez) y salen apenas se libera un cupo, así
+// que todos reciben respuesta en orden. Quien insiste por encima de su límite
+// acumula avisos y, al llegar a STRIKES_TO_BLOCK en 10 minutos, queda
+// bloqueado blockMinutes minutos.
+// ---------------------------------------------------------------------------
+const STRIKE_WINDOW_MS = 10 * 60_000;
+const STRIKES_TO_BLOCK = 3;
+const queue = []; // { clientId, start, cancel }
+const strikes = new Map(); // clientId -> [timestamps]
+const blocked = new Map(); // clientId -> unblock timestamp
+let dispatchTimer = null;
+setInterval(() => {
+  const now = Date.now();
+  for (const [id, list] of strikes) {
+    if (!list.some((t) => now - t < STRIKE_WINDOW_MS)) strikes.delete(id);
+  }
+  for (const [id, until] of blocked) if (until <= now) blocked.delete(id);
+}, 60_000).unref();
+
+function blockedSeconds(clientId) {
+  const until = blocked.get(clientId);
+  if (!until) return 0;
+  if (until <= Date.now()) {
+    blocked.delete(clientId);
+    return 0;
+  }
+  return Math.ceil((until - Date.now()) / 1000);
+}
+
+function addStrike(clientId) {
+  const now = Date.now();
+  const list = (strikes.get(clientId) || []).filter((t) => now - t < STRIKE_WINDOW_MS);
+  list.push(now);
+  strikes.set(clientId, list);
+  if (state.blockMinutes && list.length >= STRIKES_TO_BLOCK) {
+    blocked.set(clientId, now + state.blockMinutes * 60_000);
+    strikes.delete(clientId);
+    console.log("Usuario bloqueado:", clientId, state.blockMinutes, "min");
+    return true;
+  }
+  return false;
+}
+
+function globalSlotFree() {
+  return !state.globalRpm || recent("global").length < state.globalRpm;
+}
+
+function dispatch() {
+  clearTimeout(dispatchTimer);
+  dispatchTimer = null;
+  while (queue.length && globalSlotFree()) {
+    const item = queue.shift();
+    recent("global").push(Date.now());
+    item.start();
+  }
+  if (queue.length && !dispatchTimer) {
+    dispatchTimer = setTimeout(dispatch, secondsUntilFree("global") * 1000 + 50);
+  }
+}
+
+// Segundos estimados hasta que salga la pregunta en la posición pos (1 = primera).
+function estimateWait(pos) {
+  if (!state.globalRpm) return 0;
+  const used = recent("global");
+  const free = state.globalRpm - used.length;
+  if (pos <= free) return 0;
+  const k = pos - free - 1; // cuántos cupos más hay que esperar
+  const cycle = Math.floor(k / state.globalRpm);
+  const idx = k % state.globalRpm;
+  const base = used[idx] ?? Date.now();
+  return Math.max(1, Math.ceil((base + (cycle + 1) * 60_000 - Date.now()) / 1000));
+}
+
+function queueStatus() {
+  return {
+    queued: queue.length,
+    lastMinute: recent("global").length,
+    blocked: [...blocked.keys()].filter((id) => blockedSeconds(id) > 0).length,
+  };
+}
+
+function rejectLimit(res, clientId, message) {
+  const nowBlocked = addStrike(clientId);
+  return sendJson(res, 429, {
+    error: nowBlocked
+      ? `Hiciste demasiadas preguntas seguidas. Quedas bloqueado ${state.blockMinutes} min.`
+      : `${message} Si sigues intentando, quedarás bloqueado un rato.`,
+  });
+}
+
 async function handleChat(req, res) {
   const ip =
     (req.headers["x-forwarded-for"] || "").split(",")[0].trim() ||
@@ -204,35 +311,92 @@ async function handleChat(req, res) {
       error: `La pregunta supera el máximo de ${MAX_INPUT_CHARS} caracteres.`,
     });
   }
-  // En modo prueba se ignora lo que envíe el navegador.
-  const testMode = state.mode === "test";
 
-  // Límites: por navegador, por IP y global (en ese orden de mensajes).
   const clientId =
     typeof body.clientId === "string" && /^[\w-]{8,64}$/.test(body.clientId)
       ? body.clientId
       : "ip:" + ip;
+
+  const wait = blockedSeconds(clientId);
+  if (wait) {
+    return sendJson(res, 429, {
+      error: `Estás bloqueado por hacer demasiadas preguntas. Faltan ${Math.ceil(wait / 60)} min.`,
+    });
+  }
+  if (queue.some((q) => q.clientId === clientId)) {
+    return rejectLimit(res, clientId, "Ya tienes una pregunta en la fila.");
+  }
   const userKey = "user:" + clientId;
   if (state.userRpm && recent(userKey).length >= state.userRpm) {
-    return sendJson(res, 429, {
-      error: `Límite de ${state.userRpm} pregunta(s) por minuto. Espera ${secondsUntilFree(userKey)} s.`,
-    });
+    return rejectLimit(
+      res,
+      clientId,
+      `Límite de ${state.userRpm} pregunta(s) por minuto. Espera ${secondsUntilFree(userKey)} s.`
+    );
   }
   if (rateLimited("ip:" + ip, IP_LIMIT_PER_MIN)) {
     return sendJson(res, 429, { error: "Demasiadas solicitudes desde esta red. Espera un minuto." });
   }
-  if (rateLimited("global", state.globalRpm)) {
-    return sendJson(res, 429, {
-      error: `El servidor está al máximo (${state.globalRpm} preguntas por minuto). Intenta en ${secondsUntilFree("global")} s.`,
+  if (state.maxQueue && queue.length >= state.maxQueue) {
+    return sendJson(res, 503, {
+      error: `La fila está llena (${state.maxQueue} preguntas). Intenta en un minuto.`,
     });
   }
   if (state.userRpm) recent(userKey).push(Date.now());
 
+  // En modo prueba se ignora lo que envíe el navegador.
+  const testMode = state.mode === "test";
   const model = !testMode && MODELS[body.model] ? body.model : state.model;
   const maxOutputTokens =
     !testMode && OUTPUT_LIMITS.includes(Number(body.maxOutputTokens))
       ? Number(body.maxOutputTokens)
       : state.maxOutputTokens;
+
+  // Desde aquí la respuesta es un stream SSE: primero avisos de fila, luego texto.
+  res.writeHead(200, {
+    "Content-Type": "text/event-stream; charset=utf-8",
+    "Cache-Control": "no-cache",
+    Connection: "keep-alive",
+    "X-Accel-Buffering": "no",
+  });
+  const send = (obj) => res.write(`data: ${JSON.stringify(obj)}\n\n`);
+
+  const controller = new AbortController();
+  let closed = false;
+  res.on("close", () => {
+    closed = true;
+    controller.abort();
+  });
+
+  // Espera turno en la fila.
+  const started = await new Promise((resolve) => {
+    const item = { clientId, start: () => resolve(true) };
+    queue.push(item);
+    const ticker = setInterval(() => {
+      const pos = queue.indexOf(item) + 1;
+      if (pos > 0) send({ queued: pos, eta: estimateWait(pos) });
+    }, 2000);
+    const done = (ok) => {
+      clearInterval(ticker);
+      resolve(ok);
+    };
+    item.start = () => done(true);
+    res.on("close", () => {
+      const i = queue.indexOf(item);
+      if (i >= 0) {
+        queue.splice(i, 1);
+        // Si abandonó la fila, se le devuelve el cupo personal.
+        const list = recent(userKey);
+        if (list.length) list.pop();
+        done(false);
+      }
+    });
+    dispatch();
+    const pos = queue.indexOf(item) + 1;
+    if (pos > 0) send({ queued: pos, eta: estimateWait(pos) });
+  });
+  if (!started || closed) return res.end();
+  send({ started: true });
 
   const payload = {
     contents: [{ role: "user", parts: [{ text: prompt }] }],
@@ -244,22 +408,17 @@ async function handleChat(req, res) {
   };
   if (SYSTEM_PROMPT) payload.systemInstruction = { parts: [{ text: SYSTEM_PROMPT }] };
 
-  const controller = new AbortController();
-  res.on("close", () => controller.abort());
-
   let upstream;
   try {
-    upstream = await fetch(
-      `${API_BASE}/v1beta/models/${model}:streamGenerateContent?alt=sse`,
-      {
-        method: "POST",
-        headers: { "Content-Type": "application/json", "x-goog-api-key": API_KEY },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      }
-    );
+    upstream = await fetch(`${API_BASE}/v1beta/models/${model}:streamGenerateContent?alt=sse`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "x-goog-api-key": API_KEY },
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
   } catch (err) {
-    return sendJson(res, 502, { error: "No se pudo contactar la API de Gemini." });
+    if (!closed) send({ error: "No se pudo contactar la API de Gemini." });
+    return res.end();
   }
 
   if (!upstream.ok || !upstream.body) {
@@ -269,24 +428,14 @@ async function handleChat(req, res) {
       detail = j?.error?.message || "";
     } catch {}
     console.error("Gemini error", upstream.status, detail);
-    if (upstream.status === 429) {
-      return sendJson(res, 429, {
-        error: "Se agotó la cuota de la API de Gemini. Intenta en un minuto (o mañana, si es la cuota diaria).",
-      });
-    }
-    return sendJson(res, 502, {
-      error: `La API respondió ${upstream.status}. ${detail}`.trim(),
+    send({
+      error:
+        upstream.status === 429
+          ? "Se agotó la cuota de la API de Gemini. Intenta en un minuto (o mañana, si es la cuota diaria)."
+          : `La API respondió ${upstream.status}. ${detail}`.trim(),
     });
+    return res.end();
   }
-
-  // Reenvía el stream SSE como eventos simples: {text} / {done, usage, finishReason}.
-  res.writeHead(200, {
-    "Content-Type": "text/event-stream; charset=utf-8",
-    "Cache-Control": "no-cache",
-    Connection: "keep-alive",
-    "X-Accel-Buffering": "no",
-  });
-  const send = (obj) => res.write(`data: ${JSON.stringify(obj)}\n\n`);
 
   const decoder = new TextDecoder();
   let buffer = "";
@@ -330,7 +479,7 @@ async function handleChat(req, res) {
       },
     });
   } catch (err) {
-    if (!controller.signal.aborted) send({ error: "Se interrumpió la respuesta." });
+    if (!closed) send({ error: "Se interrumpió la respuesta." });
   }
   res.end();
 }

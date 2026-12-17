@@ -104,6 +104,12 @@ async function ask(e) {
         const line = buf.slice(0, i).trim(); buf = buf.slice(i + 2);
         if (!line.startsWith("data:")) continue;
         const ev = JSON.parse(line.slice(5));
+        if (ev.queued) {
+          els.answer.textContent = ev.eta
+            ? `En fila: posición ${ev.queued}. Tiempo estimado: ${formatWait(ev.eta)}.`
+            : `En fila: posición ${ev.queued}. Ya casi…`;
+        }
+        if (ev.started) els.answer.textContent = "";
         if (ev.text) els.answer.textContent += ev.text;
         if (ev.error) throw new Error(ev.error);
         if (ev.done) showMeta(ev);
@@ -119,6 +125,10 @@ async function ask(e) {
     els.answer.classList.remove("loading");
     els.reset.disabled = false;
   }
+}
+
+function formatWait(sec) {
+  return sec < 60 ? `${sec} s` : `${Math.floor(sec / 60)} min ${sec % 60} s`;
 }
 
 function showMeta({ usage, finishReason, model, maxOutputTokens }) {
