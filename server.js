@@ -143,12 +143,19 @@ const STATIC = {
   "/": ["index.html", "text/html; charset=utf-8"],
   "/index.html": ["index.html", "text/html; charset=utf-8"],
   "/app.js": ["app.js", "text/javascript; charset=utf-8"],
+  "/markdown.js": ["markdown.js", "text/javascript; charset=utf-8"],
   "/admin": ["admin.html", "text/html; charset=utf-8"],
   "/admin.js": ["admin.js", "text/javascript; charset=utf-8"],
   "/style.css": ["style.css", "text/css; charset=utf-8"],
   "/favicon.svg": ["favicon.svg", "image/svg+xml"],
   "/favicon.ico": ["favicon.svg", "image/svg+xml"],
   "/logo.png": ["logo.png", "image/png"],
+};
+
+const VENDOR_TYPES = {
+  ".js": "text/javascript; charset=utf-8",
+  ".css": "text/css; charset=utf-8",
+  ".woff2": "font/woff2",
 };
 
 // Ventanas deslizantes de 1 minuto por clave (IP, navegador o global).
@@ -562,6 +569,19 @@ const server = http.createServer(async (req, res) => {
       console.error(err);
       if (!res.headersSent) return sendJson(res, 500, { error: "Error interno." });
       return res.end();
+    }
+  }
+  if (req.method === "GET" && url.pathname.startsWith("/vendor/")) {
+    // Librerías de terceros (marked, DOMPurify, KaTeX), solo dentro de public/vendor.
+    const vendorDir = path.join(PUBLIC_DIR, "vendor");
+    let file = "";
+    try {
+      file = path.normalize(path.join(PUBLIC_DIR, decodeURIComponent(url.pathname)));
+    } catch {}
+    const type = VENDOR_TYPES[path.extname(file)];
+    if (type && file.startsWith(vendorDir + path.sep) && fs.existsSync(file)) {
+      res.writeHead(200, { "Content-Type": type, "Cache-Control": "public, max-age=604800" });
+      return fs.createReadStream(file).pipe(res);
     }
   }
   if (req.method === "GET" && STATIC[url.pathname]) {

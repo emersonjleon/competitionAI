@@ -84,3 +84,23 @@ button.secondary { background: transparent; color: var(--accent); border: 1px so
   display: flex; align-items: center; gap: 12px; color: var(--muted); font-size: .85rem;
 }
 .credits img { border-radius: 8px; background: #fff; flex: none; }
+
+/* Markdown de las respuestas */
+.bubble.md { white-space: normal; }
+.md > :first-child { margin-top: 0; }
+.md > :last-child { margin-bottom: 0; }
+.md h1, .md h2, .md h3, .md h4 { line-height: 1.3; margin: 1em 0 .4em; }
+.md h1 { font-size: 1.35rem; } .md h2 { font-size: 1.2rem; } .md h3 { font-size: 1.05rem; }
+.md p, .md ul, .md ol, .md blockquote, .md pre, .md table { margin: .6em 0; }
+.md ul, .md ol { padding-left: 1.5em; }
+.md code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .9em;
+  background: var(--user); padding: .1em .35em; border-radius: 4px; }
+.md pre { background: #0f172a; color: #e2e8f0; padding: 12px 14px; border-radius: 8px; overflow-x: auto; }
+.md pre code { background: none; padding: 0; color: inherit; font-size: .85rem; }
+.md blockquote { border-left: 3px solid var(--border); padding-left: 12px; color: var(--muted); }
+.md table { border-collapse: collapse; display: block; overflow-x: auto; }
+.md th, .md td { border: 1px solid var(--border); padding: 6px 10px; }
+.md th { background: var(--user); }
+.md a { color: var(--accent); }
+.md .math-display { overflow-x: auto; overflow-y: hidden; margin: .6em 0; }
+.md hr { border: 0; border-top: 1px solid var(--border); }

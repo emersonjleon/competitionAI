@@ -3,7 +3,7 @@ const els = {
   model: $("model"), maxOutput: $("maxOutput"), password: $("password"),
   pwWrap: $("pwWrap"), form: $("form"), prompt: $("prompt"), send: $("send"),
   history: $("history"), historyTools: $("historyTools"), newQuestion: $("newQuestion"),
-  collapseAll: $("collapseAll"), expandAll: $("expandAll"), count: $("count"), modeBadge: $("modeBadge"), limits: $("limits"), budgetLabel: $("budgetLabel"),
+  collapseAll: $("collapseAll"), save: $("save"), expandAll: $("expandAll"), count: $("count"), modeBadge: $("modeBadge"), limits: $("limits"), budgetLabel: $("budgetLabel"),
 };
 let config = { maxInputChars: 20000 };
 // Identificador anónimo del navegador, para limitar preguntas por usuario.
@@ -48,6 +48,18 @@ function updateCount() {
 }
 
 let entryCount = 0;
+const entries = []; // { prompt, answer, info, time } para guardar la conversación
+
+// Muestra el Markdown de la respuesta; durante el stream se repinta como mucho una vez por cuadro.
+function paint(el, text) {
+  if (el._pending) { el._text = text; return; }
+  el._text = text;
+  el._pending = requestAnimationFrame(() => {
+    el._pending = null;
+    el.innerHTML = window.renderMarkdown ? renderMarkdown(el._text) : "";
+    if (!window.renderMarkdown) el.textContent = el._text;
+  });
+}
 
 // Crea una tarjeta plegable con la pregunta y un espacio para la respuesta.
 function addEntry(prompt) {
@@ -64,7 +76,7 @@ function addEntry(prompt) {
   q.textContent = prompt;
   summary.append(num, q);
   const answer = document.createElement("div");
-  answer.className = "bubble ai loading";
+  answer.className = "bubble ai md loading";
   const meta = document.createElement("div");
   meta.className = "meta";
   meta.hidden = true;
@@ -99,6 +111,8 @@ async function ask(e) {
   // Comprime las respuestas anteriores para que la nueva quede a la vista.
   for (const d of els.history.querySelectorAll("details.entry")) d.open = false;
   const { entry, answer, meta } = addEntry(prompt);
+  const record = { prompt, answer: "", info: "", time: new Date() };
+  let text = "";
   els.prompt.value = "";
   els.form.hidden = true;
   els.newQuestion.hidden = true;
@@ -135,14 +149,19 @@ async function ask(e) {
             : `En fila: posición ${ev.queued}. Ya casi…`;
         }
         if (ev.started) answer.textContent = "";
-        if (ev.text) answer.textContent += ev.text;
+        if (ev.text) { text += ev.text; paint(answer, text); }
         if (ev.error) throw new Error(ev.error);
-        if (ev.done) showMeta(meta, ev);
+        if (ev.done) record.info = showMeta(meta, ev);
       }
     }
     answer.classList.remove("loading");
+    record.answer = text;
+    entries.push(record);
+    els.save.hidden = false;
     showForm(false);
   } catch (err) {
+    if (answer._pending) cancelAnimationFrame(answer._pending);
+    answer._pending = null;
     answer.classList.remove("loading");
     answer.classList.add("error");
     answer.textContent = err.message;
@@ -169,6 +188,7 @@ function showMeta(el, { usage, finishReason, model, maxOutputTokens, budget, lim
   else if (finishReason && finishReason !== "STOP") parts.push(`Fin: ${finishReason}`);
   el.textContent = parts.join(" — ");
   el.hidden = !parts.length;
+  return el.textContent;
 }
 
 els.form.addEventListener("submit", ask);
@@ -176,6 +196,36 @@ els.newQuestion.addEventListener("click", () => {
   showForm(true);
   els.form.scrollIntoView({ behavior: "smooth", block: "center" });
 });
+// Descarga todas las preguntas y respuestas como un archivo Markdown.
+function saveConversation() {
+  if (!entries.length) return;
+  const now = new Date();
+  const pad = (n) => String(n).padStart(2, "0");
+  const stamp = `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}_${pad(now.getHours())}${pad(now.getMinutes())}`;
+  const lines = [
+    "# Olimpiada Colombiana de Inteligencia Artificial",
+    "",
+    "Asistente IA de competencia · conversación guardada el " + now.toLocaleString("es-CO"),
+    "",
+    "> Cada pregunta se envió por separado: el asistente no tenía memoria de las anteriores.",
+    "",
+  ];
+  entries.forEach((e, i) => {
+    lines.push("---", "", `## Pregunta ${i + 1}`, "", `*${e.time.toLocaleTimeString("es-CO")}*`, "", e.prompt, "",
+      "### Respuesta", "", e.answer, "");
+    if (e.info) lines.push(`*${e.info}*`, "");
+  });
+  const blob = new Blob([lines.join("\n")], { type: "text/markdown;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = `conversacion-ia_${stamp}.md`;
+  document.body.append(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+}
+els.save.addEventListener("click", saveConversation);
+
 els.collapseAll.addEventListener("click", () => {
   for (const d of els.history.querySelectorAll("details.entry")) d.open = false;
 });

@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Asistente IA · Olimpiada Colombiana de Inteligencia Artificial</title>
   <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/vendor/katex.min.css">
   <link rel="stylesheet" href="/style.css">
 </head>
 <body>
@@ -34,6 +35,7 @@
     </section>
 
     <div id="historyTools" class="row tools" hidden>
+      <button id="save" type="button" class="link" hidden>⬇ Guardar conversación (.md)</button>
       <button id="collapseAll" type="button" class="link">Comprimir todas</button>
       <button id="expandAll" type="button" class="link">Mostrar todas</button>
     </div>
@@ -57,6 +59,10 @@
       Desarrollado por Emerson León
     </div>
   </footer>
+  <script src="/vendor/marked.umd.js"></script>
+  <script src="/vendor/purify.min.js"></script>
+  <script src="/vendor/katex.min.js"></script>
+  <script src="/markdown.js"></script>
   <script src="/app.js"></script>
 </body>
 </html>
