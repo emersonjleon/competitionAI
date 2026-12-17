@@ -146,6 +146,9 @@ const STATIC = {
   "/admin": ["admin.html", "text/html; charset=utf-8"],
   "/admin.js": ["admin.js", "text/javascript; charset=utf-8"],
   "/style.css": ["style.css", "text/css; charset=utf-8"],
+  "/favicon.svg": ["favicon.svg", "image/svg+xml"],
+  "/favicon.ico": ["favicon.svg", "image/svg+xml"],
+  "/logo.png": ["logo.png", "image/png"],
 };
 
 // Ventanas deslizantes de 1 minuto por clave (IP, navegador o global).
